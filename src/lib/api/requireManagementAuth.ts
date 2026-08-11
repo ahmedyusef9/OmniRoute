@@ -7,6 +7,7 @@ import { evaluateAccessTokenAuth } from "@/server/authz/accessTokenAuth";
 import { isTrustedLoopbackInternalServiceRequest } from "@/lib/api/internalServiceAuth";
 import {
   MANAGE_SCOPE,
+  hasMcpConnectOrManageScope,
   hasManageScope as hasManageScopeShared,
 } from "@/shared/constants/managementScopes";
 
@@ -25,6 +26,16 @@ export function hasManageScope(scopes: string[] = []): boolean {
 interface RequireManagementAuthOptions {
   alwaysRequireAuth?: boolean;
   invalidApiKeyStatus?: 401 | 403;
+  allowMcpConnectScope?: boolean;
+}
+
+function isMcpRoute(request: Request): boolean {
+  try {
+    const pathname = new URL(request.url).pathname;
+    return pathname === "/api/mcp" || pathname.startsWith("/api/mcp/");
+  } catch {
+    return false;
+  }
 }
 
 function invalidManagementTokenResponse(options: RequireManagementAuthOptions): Response {
@@ -106,11 +117,19 @@ export async function requireManagementAuth(
       });
     }
 
-    if (meta && hasManageScope(meta.scopes)) return null;
+    const acceptsMcpConnect = options.allowMcpConnectScope === true && isMcpRoute(request);
+    if (
+      meta &&
+      (acceptsMcpConnect ? hasMcpConnectOrManageScope(meta.scopes) : hasManageScope(meta.scopes))
+    ) {
+      return null;
+    }
 
     return createErrorResponse({
       status: 403,
-      message: "API key lacks 'manage' scope. Enable it in the API Keys dashboard.",
+      message: acceptsMcpConnect
+        ? "API key lacks 'mcp:connect' or 'manage' scope. Enable it in the API Keys dashboard."
+        : "API key lacks 'manage' scope. Enable it in the API Keys dashboard.",
       type: "invalid_request",
     });
   }

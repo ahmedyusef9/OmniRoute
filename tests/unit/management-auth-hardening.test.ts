@@ -212,23 +212,35 @@ test("MCP transport and inspection routes require management authentication", ()
   // /api/mcp/* is classified as LOCAL_ONLY in routeGuard.ts, but that
   // classification only takes effect inside runAuthzPipeline, which is not
   // invoked by Next.js in production (src/proxy.ts vs middleware.ts). Each
-  // route must self-enforce. requireManagementAuth covers: CLI machine
-  // token (loopback), dashboard session cookie, and manage-scope API key —
-  // matching the documented bypasses in LOCAL_ONLY_MANAGE_SCOPE_BYPASS_PREFIXES.
-  const routePaths = [
+  // route must self-enforce. Inspection routes require management access;
+  // MCP transports additionally accept the narrow mcp:connect scope while
+  // preserving per-tool scope enforcement.
+  const inspectionRoutePaths = [
     "src/app/api/mcp/status/route.ts",
     "src/app/api/mcp/tools/route.ts",
     "src/app/api/mcp/audit/route.ts",
     "src/app/api/mcp/audit/stats/route.ts",
-    "src/app/api/mcp/sse/route.ts",
-    "src/app/api/mcp/stream/route.ts",
   ];
 
-  for (const routePath of routePaths) {
+  for (const routePath of inspectionRoutePaths) {
     const content = fs.readFileSync(routePath, "utf8");
     assert.ok(content.includes('from "@/lib/api/requireManagementAuth"'), routePath);
     assert.ok(
       content.includes("const authError = await requireManagementAuth(request);"),
+      routePath
+    );
+    assert.ok(content.includes("if (authError) return authError;"), routePath);
+  }
+
+  const transportRoutePaths = ["src/app/api/mcp/sse/route.ts", "src/app/api/mcp/stream/route.ts"];
+
+  for (const routePath of transportRoutePaths) {
+    const content = fs.readFileSync(routePath, "utf8");
+    assert.ok(content.includes('from "@/lib/api/requireManagementAuth"'), routePath);
+    assert.ok(
+      content.includes(
+        "const authError = await requireManagementAuth(request, { allowMcpConnectScope: true });"
+      ),
       routePath
     );
     assert.ok(content.includes("if (authError) return authError;"), routePath);

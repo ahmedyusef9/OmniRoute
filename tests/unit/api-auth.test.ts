@@ -408,8 +408,8 @@ async function setupAuth() {
   await localDb.updateSettings({ requireLogin: true, password: "" });
 }
 
-function managementRequest(bearerKey?: string) {
-  return new Request("https://example.com/api/combos", {
+function managementRequest(bearerKey?: string, pathname = "/api/combos") {
+  return new Request(`https://example.com${pathname}`, {
     headers: bearerKey ? { authorization: `Bearer ${bearerKey}` } : {},
   });
 }
@@ -452,6 +452,21 @@ test("requireManagementAuth returns null for valid key with manage scope", async
   const key = await apiKeysDb.createApiKey("admin-key", "machine-test", ["manage"]);
   const res = await requireManagementAuth(managementRequest(key.key));
   assert.equal(res, null);
+});
+
+test("requireManagementAuth accepts mcp:connect only for an explicitly opted-in MCP route", async () => {
+  await setupAuth();
+  const key = await apiKeysDb.createApiKey("mcp-client", "machine-test", ["mcp:connect"]);
+
+  const allowed = await requireManagementAuth(managementRequest(key.key, "/api/mcp/stream"), {
+    allowMcpConnectScope: true,
+  });
+  assert.equal(allowed, null);
+
+  const deniedOutsideMcp = await requireManagementAuth(managementRequest(key.key), {
+    allowMcpConnectScope: true,
+  });
+  assert.equal(deniedOutsideMcp?.status, 403);
 });
 
 test("requireManagementAuth accepts the 64-character local machine token", async () => {
