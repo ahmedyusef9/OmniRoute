@@ -118,6 +118,11 @@ ENV OMNIROUTE_MITM_STUB=1
 ARG OMNIROUTE_BUILD_MEMORY_MB=4096
 ENV NODE_OPTIONS="--max-old-space-size=${OMNIROUTE_BUILD_MEMORY_MB}"
 
+# Limit Next.js build workers when the Docker VM has a small memory allocation.
+# Empty keeps Next's default; use 1 together with a tuned build heap for 8 GiB VMs.
+ARG OMNIROUTE_BUILD_CPUS=""
+ENV OMNIROUTE_BUILD_CPUS=$OMNIROUTE_BUILD_CPUS
+
 COPY . ./
 RUN --mount=type=cache,id=next-cache,target=/app/.build/next/cache \
   mkdir -p /app/data \

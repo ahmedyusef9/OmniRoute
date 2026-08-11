@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 
 const modulePath = path.join(process.cwd(), "next.config.mjs");
 const originalNextDistDir = process.env.NEXT_DIST_DIR;
+const originalBuildCpus = process.env.OMNIROUTE_BUILD_CPUS;
 
 async function loadNextConfig(label) {
   return import(`${pathToFileURL(modulePath).href}?case=${label}-${Date.now()}`);
@@ -16,6 +17,19 @@ test.afterEach(() => {
   } else {
     process.env.NEXT_DIST_DIR = originalNextDistDir;
   }
+
+  if (originalBuildCpus === undefined) {
+    delete process.env.OMNIROUTE_BUILD_CPUS;
+  } else {
+    process.env.OMNIROUTE_BUILD_CPUS = originalBuildCpus;
+  }
+});
+
+test("next config honors the production build worker limit", async () => {
+  process.env.OMNIROUTE_BUILD_CPUS = "1";
+  const { default: nextConfig } = await loadNextConfig("build-cpus");
+
+  assert.equal(nextConfig.experimental.cpus, 1);
 });
 
 test("next config exposes standalone build settings and canonical rewrites", async () => {
@@ -126,10 +140,7 @@ test("Turbopack aliases @/mitm/manager to the stub ONLY when OMNIROUTE_MITM_STUB
 
     process.env.OMNIROUTE_MITM_STUB = "1";
     const { default: docker } = await loadNextConfig("mitm-docker");
-    assert.equal(
-      docker.turbopack.resolveAlias["@/mitm/manager"],
-      "./src/mitm/manager.stub.ts"
-    );
+    assert.equal(docker.turbopack.resolveAlias["@/mitm/manager"], "./src/mitm/manager.stub.ts");
   } finally {
     if (original === undefined) delete process.env.OMNIROUTE_MITM_STUB;
     else process.env.OMNIROUTE_MITM_STUB = original;
@@ -198,7 +209,11 @@ test("manager.stub.ts exports every name statically imported from @/mitm/manager
   }
   for (const m of stubSrc.matchAll(/export\s*\{([^}]*)\}/g)) {
     for (const part of m[1].split(",")) {
-      const exported = part.trim().split(/\s+as\s+/).pop()?.trim(); // `x as y` exports y
+      const exported = part
+        .trim()
+        .split(/\s+as\s+/)
+        .pop()
+        ?.trim(); // `x as y` exports y
       if (exported) stubExports.add(exported);
     }
   }

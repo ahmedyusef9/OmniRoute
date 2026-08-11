@@ -78,3 +78,15 @@ test("#4076 the build heap default is at least 4096 MB (the V8 default ~2 GB OOM
     `build heap default must be >= 4096 MB to clear the #4076 OOM (found ${value})`
   );
 });
+
+test("builder stage forwards the optional Next.js worker limit before the build", () => {
+  const { start, end } = builderStageRange();
+  const stage = lines.slice(start, end);
+  const argLineIdx = findInstructionIndex(stage, /ARG OMNIROUTE_BUILD_CPUS/);
+  const envLineIdx = findInstructionIndex(stage, /ENV OMNIROUTE_BUILD_CPUS=/);
+  const buildLineIdx = findInstructionIndex(stage, /npm run build\b/);
+
+  assert.ok(argLineIdx >= 0, "builder stage must accept OMNIROUTE_BUILD_CPUS");
+  assert.ok(envLineIdx > argLineIdx, "builder stage must expose the worker limit to Next.js");
+  assert.ok(envLineIdx < buildLineIdx, "worker limit must be set before npm run build");
+});
