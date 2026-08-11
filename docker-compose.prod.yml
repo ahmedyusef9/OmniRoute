@@ -72,7 +72,7 @@ services:
       - "${PROD_API_PORT:-20131}:${API_PORT:-20129}"
       - "${PROD_LIVE_WS_PORT:-20132}:${LIVE_WS_PORT:-20132}"
     volumes:
-      - omniroute-prod-data:/app/data
+      - "${OMNIROUTE_HOST_DATA_DIR:-omniroute-prod-data}:/app/data"
     healthcheck:
       test: ["CMD", "node", "healthcheck.mjs"]
       interval: 30s
