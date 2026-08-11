@@ -51,6 +51,8 @@ services:
       target: runner-cli
       args:
         OMNIROUTE_BASE_PATH: ${OMNIROUTE_BASE_PATH:-}
+        OMNIROUTE_BUILD_MEMORY_MB: ${OMNIROUTE_BUILD_MEMORY_MB:-4096}
+        OMNIROUTE_USE_TURBOPACK: ${OMNIROUTE_USE_TURBOPACK:-1}
     image: "omniroute:${OMNIROUTE_IMAGE_TAG:-prod}"
     restart: unless-stopped
     stop_grace_period: 40s
